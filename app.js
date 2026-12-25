@@ -2,10 +2,10 @@
   "use strict";
 
   const ROUND_SECONDS = 60;
-  const TILT_THRESHOLD = 35;
-  const RETURN_THRESHOLD = 13;
+  const TILT_THRESHOLD = 22;
+  const RETURN_THRESHOLD = 10;
   const DEBOUNCE_MS = 260;
-  const NEUTRAL_SAMPLES = 9;
+  const NEUTRAL_SAMPLES = 12;
 
   const $ = (id) => document.getElementById(id);
   const screens = { home: $("home-screen"), game: $("game-screen"), end: $("end-screen") };
@@ -42,6 +42,8 @@
   let wakeLock = null;
   let audioContext = null;
   let lastScreenAngle = 0;
+  let smoothedPitch = null;
+  let lastStatusAt = 0;
 
   function showScreen(name) {
     Object.entries(screens).forEach(([key, element]) => element.classList.toggle("hidden", key !== name));
@@ -136,29 +138,55 @@
     return sensorActive;
   }
 
+
+  function finishCalibration() {
+    const mean = neutralSamples.length
+      ? neutralSamples.reduce((sum, value) => sum + value, 0) / neutralSamples.length
+      : 0;
+    // Un neutre aberrant (téléphone encore en mouvement) ne doit jamais
+    // rendre un sens impossible : on le borne près de la verticale.
+    neutral = Math.max(-12, Math.min(12, mean));
+    phase = "playing";
+    armed = true;
+    startedAt = Date.now();
+    sensorStatus.textContent = "Capteur actif · bas = trouvé · haut = passé";
+  }
+
   function handleOrientation(event) {
     if (typeof event.beta !== "number" || typeof event.gamma !== "number") return;
     // Mark the sensor as available even during the permission/probe window.
     // Motion samples are only used for calibration once the round actually begins.
     sensorSeen = true;
     if (phase !== "calibrating" && phase !== "playing") return;
-    const pitch = currentPitch(event);
+    const rawPitch = currentPitch(event);
+    smoothedPitch = smoothedPitch === null ? rawPitch : smoothedPitch + (rawPitch - smoothedPitch) * 0.4;
+    const pitch = smoothedPitch;
 
     if (phase === "calibrating") {
-      neutralSamples.push(pitch);
-      if (neutralSamples.length >= NEUTRAL_SAMPLES) {
-        neutral = neutralSamples.reduce((sum, value) => sum + value, 0) / neutralSamples.length;
-        phase = "playing";
-        armed = true;
-        sensorStatus.textContent = "Capteur actif · inclinaison vers le bas = trouvé";
+      // On ne garde que les lectures stables : si le téléphone bouge encore,
+      // on repart de zéro plutôt que de calibrer sur un geste.
+      if (neutralSamples.length && Math.abs(pitch - neutralSamples[neutralSamples.length - 1]) > 6) {
+        neutralSamples = [];
       }
+      neutralSamples.push(pitch);
+      if (neutralSamples.length >= NEUTRAL_SAMPLES) finishCalibration();
       return;
     }
 
     if (phase !== "playing" || neutral === null) return;
     const delta = normalizeAngle(pitch - neutral);
+    const nowStatus = Date.now();
+    if (nowStatus - lastStatusAt > 150) {
+      lastStatusAt = nowStatus;
+      sensorStatus.textContent = `Inclinaison : ${Math.round(delta)}° · bas = trouvé · haut = passé`;
+    }
     if (!armed) {
-      if (Math.abs(delta) <= RETURN_THRESHOLD) armed = true;
+      // Réarmement au retour près du neutre, ou après 1 s si le téléphone
+      // n'est plus au-delà du seuil (évite de rester bloqué entre deux mots).
+      if (Math.abs(delta) <= RETURN_THRESHOLD ||
+          (Date.now() - lastActionAt > 1000 && Math.abs(delta) < TILT_THRESHOLD)) {
+        armed = true;
+      }
       return;
     }
     const now = Date.now();
@@ -281,27 +309,21 @@
     phase = "calibrating";
     neutral = null;
     neutralSamples = [];
+    smoothedPitch = null;
     armed = false;
     lastActionAt = 0;
     if (sensorActive) {
       sensorStatus.textContent = "Garde le téléphone immobile pour calibrer…";
       // If sensor stream has already started, calibration completes after several readings.
       window.setTimeout(() => {
-        if (phase === "calibrating" && neutralSamples.length < NEUTRAL_SAMPLES) {
-          phase = "playing";
-          neutral = neutralSamples.length
-            ? neutralSamples.reduce((sum, value) => sum + value, 0) / neutralSamples.length
-            : currentFallbackNeutral();
-          armed = true;
-          sensorStatus.textContent = "Capteur actif · bas = trouvé · haut = passé";
-        }
-      }, 1800);
+        if (phase === "calibrating") finishCalibration();
+      }, 2500);
     } else {
       phase = "playing";
+      startedAt = Date.now();
       fallbackControls.classList.remove("hidden");
       sensorStatus.textContent = "Mode ordinateur · utilise les boutons ou les flèches du clavier.";
     }
-    startedAt = Date.now();
     remaining = ROUND_SECONDS;
     timerEl.textContent = String(remaining);
     timerInterval = window.setInterval(updateTimer, 100);
@@ -313,6 +335,7 @@
   }
 
   function updateTimer() {
+    if (phase === "calibrating") return;
     const elapsed = (Date.now() - startedAt) / 1000;
     remaining = Math.max(0, ROUND_SECONDS - elapsed);
     timerEl.textContent = String(Math.ceil(remaining));
