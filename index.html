@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#10172b">
+  <meta name="description" content="Devine sur le front : un jeu de devinettes rapide à jouer en groupe.">
+  <title>Devine sur le front</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="catalogues.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main id="app">
+    <section id="home-screen" class="screen home-screen">
+      <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+      <p class="eyebrow">LE JEU DES DEVINETTES</p>
+      <h1>Devine<br><em>sur le front</em></h1>
+      <p class="intro">Place le téléphone sur ton front, écran tourné vers tes amis. Ils te font deviner un maximum de mots avant la fin du temps !</p>
+
+      <div class="panel">
+        <label for="catalogue-select">Choisis ton catalogue</label>
+        <select id="catalogue-select"></select>
+        <div class="gesture-guide">
+          <div class="gesture-item"><span class="gesture-arrow down" aria-hidden="true">↓</span><div><strong>Vers le bas</strong><small>Mot trouvé · +1 point</small></div></div>
+          <div class="gesture-item"><span class="gesture-arrow up" aria-hidden="true">↑</span><div><strong>Vers le haut</strong><small>Passer au mot suivant</small></div></div>
+        </div>
+        <button id="start-button" class="primary-button">Commencer</button>
+        <p id="sensor-note" class="subtle-note">Le jeu utilisera l’inclinaison du téléphone si le capteur est disponible.</p>
+      </div>
+      <p class="footer-note">60 secondes · Un maximum de mots · Bonne chance !</p>
+    </section>
+
+    <section id="game-screen" class="screen game-screen hidden" aria-live="polite">
+      <header class="game-header">
+        <div class="stat"><span class="stat-label">TEMPS</span><strong id="timer">60</strong></div>
+        <div class="stat score-stat"><span class="stat-label">SCORE</span><strong id="score">0</strong></div>
+      </header>
+      <div id="landscape-warning" class="landscape-warning hidden">Tourne ton téléphone en paysage</div>
+      <div id="game-stage" class="game-stage">
+        <p id="round-label" class="round-label">À TOI DE JOUER</p>
+        <div id="word-card" class="word-card">
+          <span id="word" class="word">PRÊT ?</span>
+        </div>
+        <p id="game-hint" class="game-hint">Incline vers le bas pour trouver · vers le haut pour passer</p>
+        <div id="fallback-controls" class="fallback-controls hidden">
+          <button id="pass-button" class="action-button pass-button" aria-label="Passer le mot"><span aria-hidden="true">↑</span> Passer</button>
+          <button id="correct-button" class="action-button correct-button" aria-label="Mot trouvé"><span aria-hidden="true">↓</span> Trouvé</button>
+        </div>
+        <p id="sensor-status" class="sensor-status"></p>
+      </div>
+      <div id="countdown-overlay" class="countdown-overlay hidden"><span id="countdown-number">3</span></div>
+      <div id="feedback-flash" class="feedback-flash hidden"></div>
+    </section>
+
+    <section id="end-screen" class="screen end-screen hidden">
+      <p class="eyebrow">MANCHE TERMINÉE</p>
+      <h2>Bien joué !</h2>
+      <div class="final-score"><strong id="final-score">0</strong><span>points</span></div>
+      <div class="results-summary">
+        <div><strong id="found-count">0</strong><span>TROUVÉS</span></div>
+        <div><strong id="passed-count">0</strong><span>PASSÉS</span></div>
+      </div>
+      <div class="word-lists">
+        <section class="result-list found-list"><h3>Mots trouvés</h3><ul id="found-list"></ul></section>
+        <section class="result-list passed-list"><h3>Mots passés</h3><ul id="passed-list"></ul></section>
+      </div>
+      <div class="end-actions">
+        <button id="replay-button" class="primary-button">Rejouer</button>
+        <button id="change-catalogue-button" class="secondary-button">Changer de catalogue</button>
+      </div>
+    </section>
+  </main>
+  <div id="live-region" class="sr-only" aria-live="assertive"></div>
+</body>
+</html>
